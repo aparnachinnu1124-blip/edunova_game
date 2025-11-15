@@ -1,0 +1,2158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EduNova — Quest of the Knowledge Guardians</title>
+  <meta name="description" content="Story-driven level MCQ game for Grades 1-10 (Math & Science) — offline-capable PWA" />
+  <style>
+    :root{
+      --bg:#f5fbff; --card:#ffffff; --accent:#2962ff; --muted:#5b6470; --success:#16a34a; --danger:#ef4444;
+      --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif}
+    body{margin:0;background:linear-gradient(180deg,#eaf4ff 0%,var(--bg)100%);min-height:100vh;color:#1f2937}
+    .wrap{max-width:1100px;margin:18px auto;padding:18px}
+    header{display:flex;gap:12px;align-items:center}
+    h1{margin:0;font-size:1.35rem}
+    .sub{color:var(--muted);font-size:0.95rem}
+    .card{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 8px 26px rgba(14,30,60,0.06);margin-top:14px}
+    .row{display:flex;gap:12px;align-items:center}
+    .controls select, .controls button{padding:8px;border-radius:10px;border:1px solid #e6eefc}
+    button.primary{background:var(--accent);color:white;border:none;padding:10px 12px;border-radius:10px;cursor:pointer}
+    .map{display:flex;gap:14px;overflow:auto;padding:12px}
+    .realm{min-width:120px;height:120px;border-radius:999px;background:linear-gradient(180deg,#fff,#f0f7ff);display:flex;align-items:center;justify-content:center;flex-direction:column;box-shadow:0 6px 18px rgba(25,83,255,0.06);cursor:pointer;position:relative}
+    .realm.locked{filter:grayscale(60%) opacity(0.6);cursor:not-allowed}
+    .realm .grade{font-weight:700}
+    .realm .title{font-size:0.9rem;color:var(--muted)}
+    .realm .badge{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;padding:6px;border-radius:8px;font-size:0.8rem}
+    .dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:92%;max-width:720px;z-index:60}
+    .modal{padding:18px;border-radius:12px}
+    .overlay{position:fixed;inset:0;background:linear-gradient(90deg, rgba(0,0,0,0.28), rgba(0,0,0,0.18));z-index:50}
+    .choices{display:grid;gap:10px;margin-top:12px}
+    .choice{padding:10px;border-radius:10px;background:#f7fbff;border:1px solid rgba(40,120,255,0.06);cursor:pointer}
+    .choice.correct{outline:3px solid rgba(16,185,129,0.12)}
+    .choice.wrong{outline:3px solid rgba(239,68,68,0.10)}
+    .small{font-size:0.9rem;color:var(--muted)}
+    .flex-between{display:flex;justify-content:space-between;align-items:center}
+    .progressbar{height:10px;background:#eef6ff;border-radius:999px;overflow:hidden}
+    .progressbar > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#00c6ff);width:0%}
+    .teacher-area textarea{width:100%;height:160px;padding:10px;border-radius:10px;border:1px solid #e6eefc}
+    .map-legend{display:flex;gap:8px;align-items:center;margin-top:8px}
+    .chip{background:#fff;padding:6px 8px;border-radius:999px;border:1px solid #eef4ff;font-size:0.85rem}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:0.85rem}
+    @media(min-width:860px){ .controls{display:flex;align-items:center} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='52'><rect width='52' height='52' rx='10' fill='%232962ff'/><text x='50%' y='58%' font-size='22' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>EN</text></svg>" alt="logo" width="52" height="52">
+      <div>
+        <h1>EduNova — Quest of the Knowledge Guardians</h1>
+        <div class="sub">Storyline-driven MCQ game for Grades 1–10. Math &amp; Science. Offline-ready PWA.</div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row controls">
+        <label class="small">Subject
+          <select id="subjectSelect"><option value="math">Math</option><option value="science">Science</option></select>
+        </label>
+        <label class="small">Starting Grade
+          <select id="startGrade"></select>
+        </label>
+        <div style="margin-left:auto" class="row">
+          <button id="btnOpenMap" class="primary">Open World Map</button>
+          <button id="btnTeacherToggle">Teacher Tools</button>
+        </div>
+      </div>
+
+      <div class="map card" id="worldMap" style="margin-top:12px;display:none">
+        <!-- realms inserted here -->
+      </div>
+      <div class="map-legend">
+        <div class="chip">Locked</div>
+        <div class="chip" style="border-color:transparent;background:linear-gradient(90deg,var(--accent),#00c6ff);color:#fff">Completed</div>
+        <div class="chip">Fragment</div>
+      </div>
+    </section>
+
+    <section id="playArea" class="card" style="display:none">
+      <div class="flex-between">
+        <div>
+          <div class="small">Grade <span id="uiGrade"></span> • <span id="uiGuardian"></span></div>
+          <h2 id="realmTitle" style="margin:6px 0 0 0">Realm</h2>
+        </div>
+        <div style="text-align:right">
+          <div class="small">Score</div>
+          <div style="font-weight:700;font-size:1.1rem" id="score">0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="card" id="questionCard">
+        <div class="small" id="levelIntro">Answer the questions to restore the fragment.</div>
+        <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <div id="questionText" style="font-weight:700"></div>
+            <div id="choices" class="choices"></div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="flex-between">
+          <div class="small" id="feedback">Good luck, Explorer!</div>
+          <div>
+            <button id="btnNext" class="primary" style="display:none">Next</button>
+            <button id="btnQuit">Quit</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <div style="flex:1">
+          <div class="small">Progress</div>
+          <div class="progressbar"><i id="progressFill"></i></div>
+        </div>
+        <div style="width:180px;text-align:right" class="small">Correct: <span id="correctCount">0</span>/<span id="totalQ">10</span></div>
+      </div>
+    </section>
+
+    <section id="results" class="card" style="display:none">
+      <h3>Level Complete</h3>
+      <p class="small" id="resSummary"></p>
+      <div class="row">
+        <button id="btnCollect" class="primary">Collect Fragment</button>
+        <button id="btnBackToMap">Back to Map</button>
+      </div>
+    </section>
+
+    <section id="teacher" class="card teacher-area" style="display:none">
+      <h3>Teacher Tools</h3>
+      <div class="row" style="align-items:center">
+        <button id="btnExport">Export Q Bank</button>
+        <button id="btnImport">Import Q Bank</button>
+        <button id="btnResetAll">Reset Progress</button>
+      </div>
+      <p class="small">Edit the question bank JSON below (array of question objects). Save/import to apply.</p>
+      <textarea id="teacherJSON"></textarea>
+    </section>
+
+    <footer class="small">Built for classrooms • Minimal student data stored locally</footer>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modalRoot"></div>
+
+<script>
+// -----------------------------
+// EduNova - single-file app logic
+// -----------------------------
+const GRADE_MIN=1, GRADE_MAX=10;
+const defaultQuestionBank = [
+  // (Small starter set — expand via teacher tools)
+  {id:'g1m1',grade:1,subject:'math',level:'easy',q:'What is 2 + 1?',choices:['2','3','4','1'],answerIndex:1},
+  {id:'g1s1',grade:1,subject:'science',level:'easy',q:'Which one is a plant?',choices:['Stone','Dog','Tree','Car'],answerIndex:2},
+  {id:'g2m1',grade:2,subject:'math',level:'easy',q:'What is 7 - 3?',choices:['2','3','4','5'],answerIndex:3},
+  {id:'g3m1',grade:3,subject:'math',level:'hard',q:'What is 15 ÷ 3?',choices:['3','4','5','6'],answerIndex:2},
+  {id:'g5s1',grade:5,subject:'science',level:'easy',q:'Which gas do plants take in?',choices:['Oxygen','Carbon Dioxide','Nitrogen','Helium'],answerIndex:1},
+  {id:'g8m1',grade:8,subject:'math',level:'hard',q:'Solve: 2x + 3 = 11',choices:['4','3','5','6'],answerIndex:0},
+  {id:'g10s1',grade:10,subject:'science',level:'hard',q:'What is the chemical formula of table salt?',choices:['NaCl','KCl','H2O','CO2'],answerIndex:0}
+];
+let QUESTION_BANK = JSON.parse(JSON.stringify(defaultQuestionBank));
+
+// UI elements
+const worldMap = document.getElementById('worldMap');
+const btnOpenMap = document.getElementById('btnOpenMap');
+const btnTeacherToggle = document.getElementById('btnTeacherToggle');
+const teacherSection = document.getElementById('teacher');
+const teacherJSON = document.getElementById('teacherJSON');
+const startGrade = document.getElementById('startGrade');
+const subjectSelect = document.getElementById('subjectSelect');
+const playArea = document.getElementById('playArea');
+const uiGrade = document.getElementById('uiGrade');
+const uiGuardian = document.getElementById('uiGuardian');
+const realmTitle = document.getElementById('realmTitle');
+const questionText = document.getElementById('questionText');
+const choicesEl = document.getElementById('choices');
+const btnNext = document.getElementById('btnNext');
+const btnQuit = document.getElementById('btnQuit');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const progressFill = document.getElementById('progressFill');
+const correctCountEl = document.getElementById('correctCount');
+const totalQEl = document.getElementById('totalQ');
+const results = document.getElementById('results');
+const resSummary = document.getElementById('resSummary');
+const btnCollect = document.getElementById('btnCollect');
+const btnBackToMap = document.getElementById('btnBackToMap');
+
+// app state
+let state = {subject:'math', currentGrade:1, unlockedGrade:1, questions:[], idx:0, score:0, correct:0, total:10, level:'easy'};
+
+// Guardians, realm names
+const REALMS = [
+  {grade:1,realm:'Realm of Beginnings',guardian:'Little Explorer Bunny'},
+  {grade:2,realm:'Realm of Shapes',guardian:'Shape Builder Gnome'},
+  {grade:3,realm:'Realm of Wonder',guardian:'Tiny Engineer Robot'},
+  {grade:4,realm:'Realm of Elements',guardian:'Nature Sprite'},
+  {grade:5,realm:'Realm of Numbers',guardian:'Number Wizard'},
+  {grade:6,realm:'Realm of Life',guardian:'Biobot'},
+  {grade:7,realm:'Realm of Forces',guardian:'Physics Falcon'},
+  {grade:8,realm:'Realm of Matter',guardian:'Chem Mage'},
+  {grade:9,realm:'Realm of Logic',guardian:'Logic Panther'},
+  {grade:10,realm:'Realm of Mastery',guardian:'Master Guardian'}
+];
+
+// initialize grade select
+for(let g=GRADE_MIN; g<=GRADE_MAX; g++){ const o = document.createElement('option'); o.value=g; o.textContent='Grade '+g; startGrade.appendChild(o); }
+
+// load progress
+function loadProgress(){ try{ const s = localStorage.getItem('edunova_progress_v1'); if(s) return JSON.parse(s); }catch(e){} return {unlocked:1, completed:{}} }
+function saveProgress(p){ try{ localStorage.setItem('edunova_progress_v1', JSON.stringify(p)); }catch(e){} }
+let progress = loadProgress(); state.unlockedGrade = progress.unlocked || 1;
+
+// build map
+function renderMap(){ worldMap.innerHTML=''; for(const r of REALMS){ const d = document.createElement('div'); d.className='realm'; d.dataset.grade=r.grade; const completed = progress.completed && progress.completed[r.grade]; if(completed) d.classList.add('completed'); if(r.grade > progress.unlocked) d.classList.add('locked'); d.innerHTML = `<div class="grade">G${r.grade}</div><div class="title">${r.realm}</div>`;
+    if(completed) d.innerHTML += `<div class="badge">✓</div>`;
+    d.addEventListener('click', ()=> onRealmClick(r)); worldMap.appendChild(d); }
+}
+
+btnOpenMap.addEventListener('click', ()=>{ worldMap.style.display='flex'; renderMap(); });
+
+// teacher toggle
+btnTeacherToggle.addEventListener('click', ()=>{ teacherSection.style.display = teacherSection.style.display === 'none' ? 'block' : 'none'; teacherJSON.value = JSON.stringify(QUESTION_BANK, null, 2); });
+
+// realm click
+function onRealmClick(realm){ if(realm.grade > progress.unlocked){ alert('This realm is locked. Complete previous realms to unlock.'); return; }
+  state.currentGrade = realm.grade; state.level = 'easy'; startLevel(); }
+
+// start level: collect questions
+function startLevel(){ playArea.style.display='block'; results.style.display='none'; document.getElementById('worldMap').style.display='none';
+  uiGrade.textContent = state.currentGrade; const r = REALMS[state.currentGrade-1]; uiGuardian.textContent = r.guardian; realmTitle.textContent = r.realm;
+  state.questions = getQuestions(state.subject, state.currentGrade, state.level, state.total);
+  state.idx = 0; state.score = 0; state.correct = 0; renderQuestion(); updateHUD();
+}
+
+function getQuestions(subject, grade, level, total){ const pool = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade && q.level===level); let p = pool.slice(); if(p.length < total){ p = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade); }
+  // shuffle
+  for(let i=p.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [p[i],p[j]]=[p[j],p[i]] }
+  return p.slice(0,total);
+}
+
+function renderQuestion(){ if(state.idx >= state.questions.length){ completeLevel(); return; }
+  const q = state.questions[state.idx]; questionText.textContent = (state.idx+1)+'. '+q.q; choicesEl.innerHTML=''; btnNext.style.display='none'; feedback.textContent='';
+  q.choices.forEach((c, i)=>{ const el = document.createElement('div'); el.className='choice'; el.textContent = c; el.dataset.idx = i; el.addEventListener('click', ()=> chooseAnswer(el, q.answerIndex)); choicesEl.appendChild(el); }); updateProgress(); }
+
+function chooseAnswer(el, correctIndex){ // lock
+  Array.from(choicesEl.children).forEach(c=>c.style.pointerEvents='none'); const chosen = parseInt(el.dataset.idx,10); if(chosen === correctIndex){ el.classList.add('correct'); state.score += 10; state.correct += 1; feedback.textContent='Correct! +10'; } else { el.classList.add('wrong'); Array.from(choicesEl.children).forEach(c=>{ if(parseInt(c.dataset.idx,10)===correctIndex) c.classList.add('correct'); }); feedback.textContent='Incorrect — keep going!'; }
+  updateHUD(); btnNext.style.display='inline-block'; }
+
+btnNext.addEventListener('click', ()=>{ state.idx += 1; renderQuestion(); });
+btnQuit.addEventListener('click', ()=>{ if(confirm('Quit this level?')){ playArea.style.display='none'; document.getElementById('worldMap').style.display='flex'; renderMap(); } });
+
+function updateHUD(){ scoreEl.textContent = state.score; correctCountEl.textContent = state.correct; totalQEl.textContent = state.questions.length || state.total; const pct = Math.round((state.idx / (state.questions.length || state.total)) * 100); progressFill.style.width = pct + '%'; }
+
+function completeLevel(){ playArea.style.display='none'; results.style.display='block'; resSummary.textContent = `Grade ${state.currentGrade} • ${REALMS[state.currentGrade-1].realm} • Score ${state.score} • Correct ${state.correct}/${state.questions.length}`; }
+
+btnCollect.addEventListener('click', ()=>{ // mark complete
+  progress.completed = progress.completed || {}; progress.completed[state.currentGrade] = {score:state.score, correct:state.correct, total:state.questions.length};
+  if(state.currentGrade >= progress.unlocked) progress.unlocked = Math.min(GRADE_MAX, state.currentGrade+1);
+  saveProgress(progress); alert('Fragment collected! Realm restored.'); results.style.display='none'; renderMap(); worldMap.style.display='flex'; });
+
+btnBackToMap.addEventListener('click', ()=>{ results.style.display='none'; worldMap.style.display='flex'; renderMap(); });
+
+// Teacher tools: export/import/reset
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const btnResetAll = document.getElementById('btnResetAll');
+
+btnExport.addEventListener('click', ()=>{ const data = JSON.stringify(QUESTION_BANK, null, 2); const blob = new Blob([data], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'edunova_question_bank.json'; a.click(); URL.revokeObjectURL(url); });
+
+btnImport.addEventListener('click', ()=>{ try{ const parsed = JSON.parse(teacherJSON.value); if(!Array.isArray(parsed)) throw new Error('JSON must be an array of questions'); QUESTION_BANK = parsed; alert('Question bank imported (in this browser). Use Export to save file.'); }catch(e){ alert('Import error: '+e.message); } });
+
+btnResetAll.addEventListener('click', ()=>{ if(confirm('Reset all local progress?')){ progress = {unlocked:1, completed:{}}; saveProgress(progress); renderMap(); alert('Progress reset'); } });
+
+// quick helpers: add subject field for questions if missing
+function normalizeBank(){ QUESTION_BANK = QUESTION_BANK.map(q=>{ if(!q.subject) q.subject = (q.id && q.id.includes('s')) ? 'science' : 'math'; if(!q.level) q.level='easy'; return q }); }
+normalizeBank(); renderMap();
+
+// service worker registration (best when hosted securely)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').then(()=>console.log('SW registered')).catch(()=>console.log('SW failed (needs HTTPS or /sw.js)')); }
+
+</script>
+
+<!-- ==========================
+Service Worker (save as sw.js in same folder)
+========================== -->
+<!--
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open('edunova-v1').then(cache => cache.addAll([
+      '/', '/index.html'
+      // list other assets if present
+    ]))
+  );
+});
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request).then(r => r || fetch(event.request).then(resp => { caches.open('edunova-v1').then(c => c.put(event.request, resp.clone())); return resp; }))
+  );
+});
+-->
+
+</body>
+</html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EduNova — Quest of the Knowledge Guardians</title>
+  <meta name="description" content="Story-driven level MCQ game for Grades 1-10 (Math & Science) — offline-capable PWA" />
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3 {
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    /* MAP UI */
+    .map-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 20px;
+      margin-top: 40px;
+    }
+
+    .realm-card {
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.3s;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .realm-card:hover {
+      transform: scale(1.08);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* BUTTON */
+    .btn {
+      background: #4f46e5;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: 0.3s;
+      font-size: 1rem;
+    }
+
+    .btn:hover {
+      background: #6366f1;
+    }
+
+    /* QUESTION CARD */
+    .quiz-box {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 25px;
+      border-radius: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      backdrop-filter: blur(12px);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .option {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .option:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(1.03);
+    }
+
+    /* RESULTS */
+    .result-box {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 20px;
+      border-radius: 18px;
+      text-align: center;
+      animation: fadeIn 1s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='52'><rect width='52' height='52' rx='10' fill='%232962ff'/><text x='50%' y='58%' font-size='22' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>EN</text></svg>" alt="logo" width="52" height="52">
+      <div>
+        <h1>EduNova — Quest of the Knowledge Guardians</h1>
+        <div class="sub">Storyline-driven MCQ game for Grades 1–10. Math &amp; Science. Offline-ready PWA.</div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row controls">
+        <label class="small">Subject
+          <select id="subjectSelect"><option value="math">Math</option><option value="science">Science</option></select>
+        </label>
+        <label class="small">Starting Grade
+          <select id="startGrade"></select>
+        </label>
+        <div style="margin-left:auto" class="row">
+          <button id="btnOpenMap" class="primary">Open World Map</button>
+          <button id="btnTeacherToggle">Teacher Tools</button>
+        </div>
+      </div>
+
+      <div class="map card" id="worldMap" style="margin-top:12px;display:none">
+        <!-- realms inserted here -->
+      </div>
+      <div class="map-legend">
+        <div class="chip">Locked</div>
+        <div class="chip" style="border-color:transparent;background:linear-gradient(90deg,var(--accent),#00c6ff);color:#fff">Completed</div>
+        <div class="chip">Fragment</div>
+      </div>
+    </section>
+
+    <section id="playArea" class="card" style="display:none">
+      <div class="flex-between">
+        <div>
+          <div class="small">Grade <span id="uiGrade"></span> • <span id="uiGuardian"></span></div>
+          <h2 id="realmTitle" style="margin:6px 0 0 0">Realm</h2>
+        </div>
+        <div style="text-align:right">
+          <div class="small">Score</div>
+          <div style="font-weight:700;font-size:1.1rem" id="score">0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="card" id="questionCard">
+        <div class="small" id="levelIntro">Answer the questions to restore the fragment.</div>
+        <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <div id="questionText" style="font-weight:700"></div>
+            <div id="choices" class="choices"></div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="flex-between">
+          <div class="small" id="feedback">Good luck, Explorer!</div>
+          <div>
+            <button id="btnNext" class="primary" style="display:none">Next</button>
+            <button id="btnQuit">Quit</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <div style="flex:1">
+          <div class="small">Progress</div>
+          <div class="progressbar"><i id="progressFill"></i></div>
+        </div>
+        <div style="width:180px;text-align:right" class="small">Correct: <span id="correctCount">0</span>/<span id="totalQ">10</span></div>
+      </div>
+    </section>
+
+    <section id="results" class="card" style="display:none">
+      <h3>Level Complete</h3>
+      <p class="small" id="resSummary"></p>
+      <div class="row">
+        <button id="btnCollect" class="primary">Collect Fragment</button>
+        <button id="btnBackToMap">Back to Map</button>
+      </div>
+    </section>
+
+    <section id="teacher" class="card teacher-area" style="display:none">
+      <h3>Teacher Tools</h3>
+      <div class="row" style="align-items:center">
+        <button id="btnExport">Export Q Bank</button>
+        <button id="btnImport">Import Q Bank</button>
+        <button id="btnResetAll">Reset Progress</button>
+      </div>
+      <p class="small">Edit the question bank JSON below (array of question objects). Save/import to apply.</p>
+      <textarea id="teacherJSON"></textarea>
+    </section>
+
+    <footer class="small">Built for classrooms • Minimal student data stored locally</footer>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modalRoot"></div>
+
+<script>
+// -----------------------------
+// EduNova - single-file app logic
+// -----------------------------
+const GRADE_MIN=1, GRADE_MAX=10;
+const defaultQuestionBank = [
+  // (Small starter set — expand via teacher tools)
+  {id:'g1m1',grade:1,subject:'math',level:'easy',q:'What is 2 + 1?',choices:['2','3','4','1'],answerIndex:1},
+  {id:'g1s1',grade:1,subject:'science',level:'easy',q:'Which one is a plant?',choices:['Stone','Dog','Tree','Car'],answerIndex:2},
+  {id:'g2m1',grade:2,subject:'math',level:'easy',q:'What is 7 - 3?',choices:['2','3','4','5'],answerIndex:3},
+  {id:'g3m1',grade:3,subject:'math',level:'hard',q:'What is 15 ÷ 3?',choices:['3','4','5','6'],answerIndex:2},
+  {id:'g5s1',grade:5,subject:'science',level:'easy',q:'Which gas do plants take in?',choices:['Oxygen','Carbon Dioxide','Nitrogen','Helium'],answerIndex:1},
+  {id:'g8m1',grade:8,subject:'math',level:'hard',q:'Solve: 2x + 3 = 11',choices:['4','3','5','6'],answerIndex:0},
+  {id:'g10s1',grade:10,subject:'science',level:'hard',q:'What is the chemical formula of table salt?',choices:['NaCl','KCl','H2O','CO2'],answerIndex:0}
+];
+let QUESTION_BANK = JSON.parse(JSON.stringify(defaultQuestionBank));
+
+// UI elements
+const worldMap = document.getElementById('worldMap');
+const btnOpenMap = document.getElementById('btnOpenMap');
+const btnTeacherToggle = document.getElementById('btnTeacherToggle');
+const teacherSection = document.getElementById('teacher');
+const teacherJSON = document.getElementById('teacherJSON');
+const startGrade = document.getElementById('startGrade');
+const subjectSelect = document.getElementById('subjectSelect');
+const playArea = document.getElementById('playArea');
+const uiGrade = document.getElementById('uiGrade');
+const uiGuardian = document.getElementById('uiGuardian');
+const realmTitle = document.getElementById('realmTitle');
+const questionText = document.getElementById('questionText');
+const choicesEl = document.getElementById('choices');
+const btnNext = document.getElementById('btnNext');
+const btnQuit = document.getElementById('btnQuit');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const progressFill = document.getElementById('progressFill');
+const correctCountEl = document.getElementById('correctCount');
+const totalQEl = document.getElementById('totalQ');
+const results = document.getElementById('results');
+const resSummary = document.getElementById('resSummary');
+const btnCollect = document.getElementById('btnCollect');
+const btnBackToMap = document.getElementById('btnBackToMap');
+
+// app state
+let state = {subject:'math', currentGrade:1, unlockedGrade:1, questions:[], idx:0, score:0, correct:0, total:10, level:'easy'};
+
+// Guardians, realm names
+const REALMS = [
+  {grade:1,realm:'Realm of Beginnings',guardian:'Little Explorer Bunny'},
+  {grade:2,realm:'Realm of Shapes',guardian:'Shape Builder Gnome'},
+  {grade:3,realm:'Realm of Wonder',guardian:'Tiny Engineer Robot'},
+  {grade:4,realm:'Realm of Elements',guardian:'Nature Sprite'},
+  {grade:5,realm:'Realm of Numbers',guardian:'Number Wizard'},
+  {grade:6,realm:'Realm of Life',guardian:'Biobot'},
+  {grade:7,realm:'Realm of Forces',guardian:'Physics Falcon'},
+  {grade:8,realm:'Realm of Matter',guardian:'Chem Mage'},
+  {grade:9,realm:'Realm of Logic',guardian:'Logic Panther'},
+  {grade:10,realm:'Realm of Mastery',guardian:'Master Guardian'}
+];
+
+// initialize grade select
+for(let g=GRADE_MIN; g<=GRADE_MAX; g++){ const o = document.createElement('option'); o.value=g; o.textContent='Grade '+g; startGrade.appendChild(o); }
+
+// load progress
+function loadProgress(){ try{ const s = localStorage.getItem('edunova_progress_v1'); if(s) return JSON.parse(s); }catch(e){} return {unlocked:1, completed:{}} }
+function saveProgress(p){ try{ localStorage.setItem('edunova_progress_v1', JSON.stringify(p)); }catch(e){} }
+let progress = loadProgress(); state.unlockedGrade = progress.unlocked || 1;
+
+// build map
+function renderMap(){ worldMap.innerHTML=''; for(const r of REALMS){ const d = document.createElement('div'); d.className='realm'; d.dataset.grade=r.grade; const completed = progress.completed && progress.completed[r.grade]; if(completed) d.classList.add('completed'); if(r.grade > progress.unlocked) d.classList.add('locked'); d.innerHTML = `<div class="grade">G${r.grade}</div><div class="title">${r.realm}</div>`;
+    if(completed) d.innerHTML += `<div class="badge">✓</div>`;
+    d.addEventListener('click', ()=> onRealmClick(r)); worldMap.appendChild(d); }
+}
+
+btnOpenMap.addEventListener('click', ()=>{ worldMap.style.display='flex'; renderMap(); });
+
+// teacher toggle
+btnTeacherToggle.addEventListener('click', ()=>{ teacherSection.style.display = teacherSection.style.display === 'none' ? 'block' : 'none'; teacherJSON.value = JSON.stringify(QUESTION_BANK, null, 2); });
+
+// realm click
+function onRealmClick(realm){ if(realm.grade > progress.unlocked){ alert('This realm is locked. Complete previous realms to unlock.'); return; }
+  state.currentGrade = realm.grade; state.level = 'easy'; startLevel(); }
+
+// start level: collect questions
+function startLevel(){ playArea.style.display='block'; results.style.display='none'; document.getElementById('worldMap').style.display='none';
+  uiGrade.textContent = state.currentGrade; const r = REALMS[state.currentGrade-1]; uiGuardian.textContent = r.guardian; realmTitle.textContent = r.realm;
+  state.questions = getQuestions(state.subject, state.currentGrade, state.level, state.total);
+  state.idx = 0; state.score = 0; state.correct = 0; renderQuestion(); updateHUD();
+}
+
+function getQuestions(subject, grade, level, total){ const pool = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade && q.level===level); let p = pool.slice(); if(p.length < total){ p = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade); }
+  // shuffle
+  for(let i=p.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [p[i],p[j]]=[p[j],p[i]] }
+  return p.slice(0,total);
+}
+
+function renderQuestion(){ if(state.idx >= state.questions.length){ completeLevel(); return; }
+  const q = state.questions[state.idx]; questionText.textContent = (state.idx+1)+'. '+q.q; choicesEl.innerHTML=''; btnNext.style.display='none'; feedback.textContent='';
+  q.choices.forEach((c, i)=>{ const el = document.createElement('div'); el.className='choice'; el.textContent = c; el.dataset.idx = i; el.addEventListener('click', ()=> chooseAnswer(el, q.answerIndex)); choicesEl.appendChild(el); }); updateProgress(); }
+
+function chooseAnswer(el, correctIndex){ // lock
+  Array.from(choicesEl.children).forEach(c=>c.style.pointerEvents='none'); const chosen = parseInt(el.dataset.idx,10); if(chosen === correctIndex){ el.classList.add('correct'); state.score += 10; state.correct += 1; feedback.textContent='Correct! +10'; } else { el.classList.add('wrong'); Array.from(choicesEl.children).forEach(c=>{ if(parseInt(c.dataset.idx,10)===correctIndex) c.classList.add('correct'); }); feedback.textContent='Incorrect — keep going!'; }
+  updateHUD(); btnNext.style.display='inline-block'; }
+
+btnNext.addEventListener('click', ()=>{ state.idx += 1; renderQuestion(); });
+btnQuit.addEventListener('click', ()=>{ if(confirm('Quit this level?')){ playArea.style.display='none'; document.getElementById('worldMap').style.display='flex'; renderMap(); } });
+
+function updateHUD(){ scoreEl.textContent = state.score; correctCountEl.textContent = state.correct; totalQEl.textContent = state.questions.length || state.total; const pct = Math.round((state.idx / (state.questions.length || state.total)) * 100); progressFill.style.width = pct + '%'; }
+
+function completeLevel(){ playArea.style.display='none'; results.style.display='block'; resSummary.textContent = `Grade ${state.currentGrade} • ${REALMS[state.currentGrade-1].realm} • Score ${state.score} • Correct ${state.correct}/${state.questions.length}`; }
+
+btnCollect.addEventListener('click', ()=>{ // mark complete
+  progress.completed = progress.completed || {}; progress.completed[state.currentGrade] = {score:state.score, correct:state.correct, total:state.questions.length};
+  if(state.currentGrade >= progress.unlocked) progress.unlocked = Math.min(GRADE_MAX, state.currentGrade+1);
+  saveProgress(progress); alert('Fragment collected! Realm restored.'); results.style.display='none'; renderMap(); worldMap.style.display='flex'; });
+
+btnBackToMap.addEventListener('click', ()=>{ results.style.display='none'; worldMap.style.display='flex'; renderMap(); });
+
+// Teacher tools: export/import/reset
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const btnResetAll = document.getElementById('btnResetAll');
+
+btnExport.addEventListener('click', ()=>{ const data = JSON.stringify(QUESTION_BANK, null, 2); const blob = new Blob([data], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'edunova_question_bank.json'; a.click(); URL.revokeObjectURL(url); });
+
+btnImport.addEventListener('click', ()=>{ try{ const parsed = JSON.parse(teacherJSON.value); if(!Array.isArray(parsed)) throw new Error('JSON must be an array of questions'); QUESTION_BANK = parsed; alert('Question bank imported (in this browser). Use Export to save file.'); }catch(e){ alert('Import error: '+e.message); } });
+
+btnResetAll.addEventListener('click', ()=>{ if(confirm('Reset all local progress?')){ progress = {unlocked:1, completed:{}}; saveProgress(progress); renderMap(); alert('Progress reset'); } });
+
+// quick helpers: add subject field for questions if missing
+function normalizeBank(){ QUESTION_BANK = QUESTION_BANK.map(q=>{ if(!q.subject) q.subject = (q.id && q.id.includes('s')) ? 'science' : 'math'; if(!q.level) q.level='easy'; return q }); }
+normalizeBank(); renderMap();
+
+// service worker registration (best when hosted securely)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').then(()=>console.log('SW registered')).catch(()=>console.log('SW failed (needs HTTPS or /sw.js)')); }
+
+</script>
+
+<!-- ==========================
+Service Worker (save as sw.js in same folder)
+========================== -->
+<!--
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open('edunova-v1').then(cache => cache.addAll([
+      '/', '/index.html'
+      // list other assets if present
+    ]))
+  );
+});
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request).then(r => r || fetch(event.request).then(resp => { caches.open('edunova-v1').then(c => c.put(event.request, resp.clone())); return resp; }))
+  );
+});
+-->
+
+</body>
+</html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EduNova — Quest of the Knowledge Guardians</title>
+  <meta name="description" content="Story-driven level MCQ game for Grades 1-10 (Math & Science) — offline-capable PWA" />
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3 {
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    /* MAP UI */
+    .map-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 20px;
+      margin-top: 40px;
+    }
+
+    .realm-card {
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.3s;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .realm-card:hover {
+      transform: scale(1.08);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* BUTTON */
+    .btn {
+      background: #4f46e5;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: 0.3s;
+      font-size: 1rem;
+    }
+
+    .btn:hover {
+      background: #6366f1;
+    }
+
+    /* QUESTION CARD */
+    .quiz-box {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 25px;
+      border-radius: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      backdrop-filter: blur(12px);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .option {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .option:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(1.03);
+    }
+
+    /* RESULTS */
+    .result-box {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 20px;
+      border-radius: 18px;
+      text-align: center;
+      animation: fadeIn 1s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='52'><rect width='52' height='52' rx='10' fill='%232962ff'/><text x='50%' y='58%' font-size='22' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>EN</text></svg>" alt="logo" width="52" height="52">
+      <div>
+        <h1>EduNova — Quest of the Knowledge Guardians</h1>
+        <div class="sub">Storyline-driven MCQ game for Grades 1–10. Math &amp; Science. Offline-ready PWA.</div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row controls">
+        <label class="small">Subject
+          <select id="subjectSelect"><option value="math">Math</option><option value="science">Science</option></select>
+        </label>
+        <label class="small">Starting Grade
+          <select id="startGrade"></select>
+        </label>
+        <div style="margin-left:auto" class="row">
+          <button id="btnOpenMap" class="primary">Open World Map</button>
+          <button id="btnTeacherToggle">Teacher Tools</button>
+        </div>
+      </div>
+
+      <div class="map card" id="worldMap" style="margin-top:12px;display:none">
+        <!-- realms inserted here -->
+      </div>
+      <div class="map-legend">
+        <div class="chip">Locked</div>
+        <div class="chip" style="border-color:transparent;background:linear-gradient(90deg,var(--accent),#00c6ff);color:#fff">Completed</div>
+        <div class="chip">Fragment</div>
+      </div>
+    </section>
+
+    <section id="playArea" class="card" style="display:none">
+      <div class="flex-between">
+        <div>
+          <div class="small">Grade <span id="uiGrade"></span> • <span id="uiGuardian"></span></div>
+          <h2 id="realmTitle" style="margin:6px 0 0 0">Realm</h2>
+        </div>
+        <div style="text-align:right">
+          <div class="small">Score</div>
+          <div style="font-weight:700;font-size:1.1rem" id="score">0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="card" id="questionCard">
+        <div class="small" id="levelIntro">Answer the questions to restore the fragment.</div>
+        <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <div id="questionText" style="font-weight:700"></div>
+            <div id="choices" class="choices"></div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="flex-between">
+          <div class="small" id="feedback">Good luck, Explorer!</div>
+          <div>
+            <button id="btnNext" class="primary" style="display:none">Next</button>
+            <button id="btnQuit">Quit</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <div style="flex:1">
+          <div class="small">Progress</div>
+          <div class="progressbar"><i id="progressFill"></i></div>
+        </div>
+        <div style="width:180px;text-align:right" class="small">Correct: <span id="correctCount">0</span>/<span id="totalQ">10</span></div>
+      </div>
+    </section>
+
+    <section id="results" class="card" style="display:none">
+      <h3>Level Complete</h3>
+      <p class="small" id="resSummary"></p>
+      <div class="row">
+        <button id="btnCollect" class="primary">Collect Fragment</button>
+        <button id="btnBackToMap">Back to Map</button>
+      </div>
+    </section>
+
+    <section id="teacher" class="card teacher-area" style="display:none">
+      <h3>Teacher Tools</h3>
+      <div class="row" style="align-items:center">
+        <button id="btnExport">Export Q Bank</button>
+        <button id="btnImport">Import Q Bank</button>
+        <button id="btnResetAll">Reset Progress</button>
+      </div>
+      <p class="small">Edit the question bank JSON below (array of question objects). Save/import to apply.</p>
+      <textarea id="teacherJSON"></textarea>
+    </section>
+
+    <footer class="small">Built for classrooms • Minimal student data stored locally</footer>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modalRoot"></div>
+
+<script>
+// -----------------------------
+// EduNova - single-file app logic
+// -----------------------------
+const GRADE_MIN=1, GRADE_MAX=10;
+const defaultQuestionBank = [
+  // (Small starter set — expand via teacher tools)
+  {id:'g1m1',grade:1,subject:'math',level:'easy',q:'What is 2 + 1?',choices:['2','3','4','1'],answerIndex:1},
+  {id:'g1s1',grade:1,subject:'science',level:'easy',q:'Which one is a plant?',choices:['Stone','Dog','Tree','Car'],answerIndex:2},
+  {id:'g2m1',grade:2,subject:'math',level:'easy',q:'What is 7 - 3?',choices:['2','3','4','5'],answerIndex:3},
+  {id:'g3m1',grade:3,subject:'math',level:'hard',q:'What is 15 ÷ 3?',choices:['3','4','5','6'],answerIndex:2},
+  {id:'g5s1',grade:5,subject:'science',level:'easy',q:'Which gas do plants take in?',choices:['Oxygen','Carbon Dioxide','Nitrogen','Helium'],answerIndex:1},
+  {id:'g8m1',grade:8,subject:'math',level:'hard',q:'Solve: 2x + 3 = 11',choices:['4','3','5','6'],answerIndex:0},
+  {id:'g10s1',grade:10,subject:'science',level:'hard',q:'What is the chemical formula of table salt?',choices:['NaCl','KCl','H2O','CO2'],answerIndex:0}
+];
+let QUESTION_BANK = JSON.parse(JSON.stringify(defaultQuestionBank));
+
+// UI elements
+const worldMap = document.getElementById('worldMap');
+const btnOpenMap = document.getElementById('btnOpenMap');
+const btnTeacherToggle = document.getElementById('btnTeacherToggle');
+const teacherSection = document.getElementById('teacher');
+const teacherJSON = document.getElementById('teacherJSON');
+const startGrade = document.getElementById('startGrade');
+const subjectSelect = document.getElementById('subjectSelect');
+const playArea = document.getElementById('playArea');
+const uiGrade = document.getElementById('uiGrade');
+const uiGuardian = document.getElementById('uiGuardian');
+const realmTitle = document.getElementById('realmTitle');
+const questionText = document.getElementById('questionText');
+const choicesEl = document.getElementById('choices');
+const btnNext = document.getElementById('btnNext');
+const btnQuit = document.getElementById('btnQuit');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const progressFill = document.getElementById('progressFill');
+const correctCountEl = document.getElementById('correctCount');
+const totalQEl = document.getElementById('totalQ');
+const results = document.getElementById('results');
+const resSummary = document.getElementById('resSummary');
+const btnCollect = document.getElementById('btnCollect');
+const btnBackToMap = document.getElementById('btnBackToMap');
+
+// app state
+let state = {subject:'math', currentGrade:1, unlockedGrade:1, questions:[], idx:0, score:0, correct:0, total:10, level:'easy'};
+
+// Guardians, realm names
+const REALMS = [
+  {grade:1,realm:'Realm of Beginnings',guardian:'Little Explorer Bunny'},
+  {grade:2,realm:'Realm of Shapes',guardian:'Shape Builder Gnome'},
+  {grade:3,realm:'Realm of Wonder',guardian:'Tiny Engineer Robot'},
+  {grade:4,realm:'Realm of Elements',guardian:'Nature Sprite'},
+  {grade:5,realm:'Realm of Numbers',guardian:'Number Wizard'},
+  {grade:6,realm:'Realm of Life',guardian:'Biobot'},
+  {grade:7,realm:'Realm of Forces',guardian:'Physics Falcon'},
+  {grade:8,realm:'Realm of Matter',guardian:'Chem Mage'},
+  {grade:9,realm:'Realm of Logic',guardian:'Logic Panther'},
+  {grade:10,realm:'Realm of Mastery',guardian:'Master Guardian'}
+];
+
+// initialize grade select
+for(let g=GRADE_MIN; g<=GRADE_MAX; g++){ const o = document.createElement('option'); o.value=g; o.textContent='Grade '+g; startGrade.appendChild(o); }
+
+// load progress
+function loadProgress(){ try{ const s = localStorage.getItem('edunova_progress_v1'); if(s) return JSON.parse(s); }catch(e){} return {unlocked:1, completed:{}} }
+function saveProgress(p){ try{ localStorage.setItem('edunova_progress_v1', JSON.stringify(p)); }catch(e){} }
+let progress = loadProgress(); state.unlockedGrade = progress.unlocked || 1;
+
+// build map
+function renderMap(){ worldMap.innerHTML=''; for(const r of REALMS){ const d = document.createElement('div'); d.className='realm'; d.dataset.grade=r.grade; const completed = progress.completed && progress.completed[r.grade]; if(completed) d.classList.add('completed'); if(r.grade > progress.unlocked) d.classList.add('locked'); d.innerHTML = `<div class="grade">G${r.grade}</div><div class="title">${r.realm}</div>`;
+    if(completed) d.innerHTML += `<div class="badge">✓</div>`;
+    d.addEventListener('click', ()=> onRealmClick(r)); worldMap.appendChild(d); }
+}
+
+btnOpenMap.addEventListener('click', ()=>{ worldMap.style.display='flex'; renderMap(); });
+
+// teacher toggle
+btnTeacherToggle.addEventListener('click', ()=>{ teacherSection.style.display = teacherSection.style.display === 'none' ? 'block' : 'none'; teacherJSON.value = JSON.stringify(QUESTION_BANK, null, 2); });
+
+// realm click
+function onRealmClick(realm){ if(realm.grade > progress.unlocked){ alert('This realm is locked. Complete previous realms to unlock.'); return; }
+  state.currentGrade = realm.grade; state.level = 'easy'; startLevel(); }
+
+// start level: collect questions
+function startLevel(){ playArea.style.display='block'; results.style.display='none'; document.getElementById('worldMap').style.display='none';
+  uiGrade.textContent = state.currentGrade; const r = REALMS[state.currentGrade-1]; uiGuardian.textContent = r.guardian; realmTitle.textContent = r.realm;
+  state.questions = getQuestions(state.subject, state.currentGrade, state.level, state.total);
+  state.idx = 0; state.score = 0; state.correct = 0; renderQuestion(); updateHUD();
+}
+
+function getQuestions(subject, grade, level, total){ const pool = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade && q.level===level); let p = pool.slice(); if(p.length < total){ p = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade); }
+  // shuffle
+  for(let i=p.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [p[i],p[j]]=[p[j],p[i]] }
+  return p.slice(0,total);
+}
+
+function renderQuestion(){ if(state.idx >= state.questions.length){ completeLevel(); return; }
+  const q = state.questions[state.idx]; questionText.textContent = (state.idx+1)+'. '+q.q; choicesEl.innerHTML=''; btnNext.style.display='none'; feedback.textContent='';
+  q.choices.forEach((c, i)=>{ const el = document.createElement('div'); el.className='choice'; el.textContent = c; el.dataset.idx = i; el.addEventListener('click', ()=> chooseAnswer(el, q.answerIndex)); choicesEl.appendChild(el); }); updateProgress(); }
+
+function chooseAnswer(el, correctIndex){ // lock
+  Array.from(choicesEl.children).forEach(c=>c.style.pointerEvents='none'); const chosen = parseInt(el.dataset.idx,10); if(chosen === correctIndex){ el.classList.add('correct'); state.score += 10; state.correct += 1; feedback.textContent='Correct! +10'; } else { el.classList.add('wrong'); Array.from(choicesEl.children).forEach(c=>{ if(parseInt(c.dataset.idx,10)===correctIndex) c.classList.add('correct'); }); feedback.textContent='Incorrect — keep going!'; }
+  updateHUD(); btnNext.style.display='inline-block'; }
+
+btnNext.addEventListener('click', ()=>{ state.idx += 1; renderQuestion(); });
+btnQuit.addEventListener('click', ()=>{ if(confirm('Quit this level?')){ playArea.style.display='none'; document.getElementById('worldMap').style.display='flex'; renderMap(); } });
+
+function updateHUD(){ scoreEl.textContent = state.score; correctCountEl.textContent = state.correct; totalQEl.textContent = state.questions.length || state.total; const pct = Math.round((state.idx / (state.questions.length || state.total)) * 100); progressFill.style.width = pct + '%'; }
+
+function completeLevel(){ playArea.style.display='none'; results.style.display='block'; resSummary.textContent = `Grade ${state.currentGrade} • ${REALMS[state.currentGrade-1].realm} • Score ${state.score} • Correct ${state.correct}/${state.questions.length}`; }
+
+btnCollect.addEventListener('click', ()=>{ // mark complete
+  progress.completed = progress.completed || {}; progress.completed[state.currentGrade] = {score:state.score, correct:state.correct, total:state.questions.length};
+  if(state.currentGrade >= progress.unlocked) progress.unlocked = Math.min(GRADE_MAX, state.currentGrade+1);
+  saveProgress(progress); alert('Fragment collected! Realm restored.'); results.style.display='none'; renderMap(); worldMap.style.display='flex'; });
+
+btnBackToMap.addEventListener('click', ()=>{ results.style.display='none'; worldMap.style.display='flex'; renderMap(); });
+
+// Teacher tools: export/import/reset
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const btnResetAll = document.getElementById('btnResetAll');
+
+btnExport.addEventListener('click', ()=>{ const data = JSON.stringify(QUESTION_BANK, null, 2); const blob = new Blob([data], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'edunova_question_bank.json'; a.click(); URL.revokeObjectURL(url); });
+
+btnImport.addEventListener('click', ()=>{ try{ const parsed = JSON.parse(teacherJSON.value); if(!Array.isArray(parsed)) throw new Error('JSON must be an array of questions'); QUESTION_BANK = parsed; alert('Question bank imported (in this browser). Use Export to save file.'); }catch(e){ alert('Import error: '+e.message); } });
+
+btnResetAll.addEventListener('click', ()=>{ if(confirm('Reset all local progress?')){ progress = {unlocked:1, completed:{}}; saveProgress(progress); renderMap(); alert('Progress reset'); } });
+
+// quick helpers: add subject field for questions if missing
+function normalizeBank(){ QUESTION_BANK = QUESTION_BANK.map(q=>{ if(!q.subject) q.subject = (q.id && q.id.includes('s')) ? 'science' : 'math'; if(!q.level) q.level='easy'; return q }); }
+normalizeBank(); renderMap();
+
+// service worker registration (best when hosted securely)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').then(()=>console.log('SW registered')).catch(()=>console.log('SW failed (needs HTTPS or /sw.js)')); }
+
+</script>
+
+<!-- ==========================
+Service Worker (save as sw.js in same folder)
+========================== -->
+<!--
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open('edunova-v1').then(cache => cache.addAll([
+      '/', '/index.html'
+      // list other assets if present
+    ]))
+  );
+});
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request).then(r => r || fetch(event.request).then(resp => { caches.open('edunova-v1').then(c => c.put(event.request, resp.clone())); return resp; }))
+  );
+});
+-->
+
+</body>
+</html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EduNova — Quest of the Knowledge Guardians</title>
+  <meta name="description" content="Story-driven level MCQ game for Grades 1-10 (Math & Science) — offline-capable PWA" />
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3 {
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    /* MAP UI */
+    .map-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 20px;
+      margin-top: 40px;
+    }
+
+    .realm-card {
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.3s;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .realm-card:hover {
+      transform: scale(1.08);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* BUTTON */
+    .btn {
+      background: #4f46e5;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: 0.3s;
+      font-size: 1rem;
+    }
+
+    .btn:hover {
+      background: #6366f1;
+    }
+
+    /* QUESTION CARD */
+    .quiz-box {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 25px;
+      border-radius: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      backdrop-filter: blur(12px);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .option {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .option:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(1.03);
+    }
+
+    /* RESULTS */
+    .result-box {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 20px;
+      border-radius: 18px;
+      text-align: center;
+      animation: fadeIn 1s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='52'><rect width='52' height='52' rx='10' fill='%232962ff'/><text x='50%' y='58%' font-size='22' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>EN</text></svg>" alt="logo" width="52" height="52">
+      <div>
+        <h1>EduNova — Quest of the Knowledge Guardians</h1>
+        <div class="sub">Storyline-driven MCQ game for Grades 1–10. Math &amp; Science. Offline-ready PWA.</div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row controls">
+        <label class="small">Subject
+          <select id="subjectSelect"><option value="math">Math</option><option value="science">Science</option></select>
+        </label>
+        <label class="small">Starting Grade
+          <select id="startGrade"></select>
+        </label>
+        <div style="margin-left:auto" class="row">
+          <button id="btnOpenMap" class="primary">Open World Map</button>
+          <button id="btnTeacherToggle">Teacher Tools</button>
+        </div>
+      </div>
+
+      <div class="map card" id="worldMap" style="margin-top:12px;display:none">
+        <!-- realms inserted here -->
+      </div>
+      <div class="map-legend">
+        <div class="chip">Locked</div>
+        <div class="chip" style="border-color:transparent;background:linear-gradient(90deg,var(--accent),#00c6ff);color:#fff">Completed</div>
+        <div class="chip">Fragment</div>
+      </div>
+    </section>
+
+    <section id="playArea" class="card" style="display:none">
+      <div class="flex-between">
+        <div>
+          <div class="small">Grade <span id="uiGrade"></span> • <span id="uiGuardian"></span></div>
+          <h2 id="realmTitle" style="margin:6px 0 0 0">Realm</h2>
+        </div>
+        <div style="text-align:right">
+          <div class="small">Score</div>
+          <div style="font-weight:700;font-size:1.1rem" id="score">0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="card" id="questionCard">
+        <div class="small" id="levelIntro">Answer the questions to restore the fragment.</div>
+        <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <div id="questionText" style="font-weight:700"></div>
+            <div id="choices" class="choices"></div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="flex-between">
+          <div class="small" id="feedback">Good luck, Explorer!</div>
+          <div>
+            <button id="btnNext" class="primary" style="display:none">Next</button>
+            <button id="btnQuit">Quit</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <div style="flex:1">
+          <div class="small">Progress</div>
+          <div class="progressbar"><i id="progressFill"></i></div>
+        </div>
+        <div style="width:180px;text-align:right" class="small">Correct: <span id="correctCount">0</span>/<span id="totalQ">10</span></div>
+      </div>
+    </section>
+
+    <section id="results" class="card" style="display:none">
+      <h3>Level Complete</h3>
+      <p class="small" id="resSummary"></p>
+      <div class="row">
+        <button id="btnCollect" class="primary">Collect Fragment</button>
+        <button id="btnBackToMap">Back to Map</button>
+      </div>
+    </section>
+
+    <section id="teacher" class="card teacher-area" style="display:none">
+      <h3>Teacher Tools</h3>
+      <div class="row" style="align-items:center">
+        <button id="btnExport">Export Q Bank</button>
+        <button id="btnImport">Import Q Bank</button>
+        <button id="btnResetAll">Reset Progress</button>
+      </div>
+      <p class="small">Edit the question bank JSON below (array of question objects). Save/import to apply.</p>
+      <textarea id="teacherJSON"></textarea>
+    </section>
+
+    <footer class="small">Built for classrooms • Minimal student data stored locally</footer>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modalRoot"></div>
+
+<script>
+// -----------------------------
+// EduNova - single-file app logic
+// -----------------------------
+const GRADE_MIN=1, GRADE_MAX=10;
+const defaultQuestionBank = [
+  // (Small starter set — expand via teacher tools)
+  {id:'g1m1',grade:1,subject:'math',level:'easy',q:'What is 2 + 1?',choices:['2','3','4','1'],answerIndex:1},
+  {id:'g1s1',grade:1,subject:'science',level:'easy',q:'Which one is a plant?',choices:['Stone','Dog','Tree','Car'],answerIndex:2},
+  {id:'g2m1',grade:2,subject:'math',level:'easy',q:'What is 7 - 3?',choices:['2','3','4','5'],answerIndex:3},
+  {id:'g3m1',grade:3,subject:'math',level:'hard',q:'What is 15 ÷ 3?',choices:['3','4','5','6'],answerIndex:2},
+  {id:'g5s1',grade:5,subject:'science',level:'easy',q:'Which gas do plants take in?',choices:['Oxygen','Carbon Dioxide','Nitrogen','Helium'],answerIndex:1},
+  {id:'g8m1',grade:8,subject:'math',level:'hard',q:'Solve: 2x + 3 = 11',choices:['4','3','5','6'],answerIndex:0},
+  {id:'g10s1',grade:10,subject:'science',level:'hard',q:'What is the chemical formula of table salt?',choices:['NaCl','KCl','H2O','CO2'],answerIndex:0}
+];
+let QUESTION_BANK = JSON.parse(JSON.stringify(defaultQuestionBank));
+
+// UI elements
+const worldMap = document.getElementById('worldMap');
+const btnOpenMap = document.getElementById('btnOpenMap');
+const btnTeacherToggle = document.getElementById('btnTeacherToggle');
+const teacherSection = document.getElementById('teacher');
+const teacherJSON = document.getElementById('teacherJSON');
+const startGrade = document.getElementById('startGrade');
+const subjectSelect = document.getElementById('subjectSelect');
+const playArea = document.getElementById('playArea');
+const uiGrade = document.getElementById('uiGrade');
+const uiGuardian = document.getElementById('uiGuardian');
+const realmTitle = document.getElementById('realmTitle');
+const questionText = document.getElementById('questionText');
+const choicesEl = document.getElementById('choices');
+const btnNext = document.getElementById('btnNext');
+const btnQuit = document.getElementById('btnQuit');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const progressFill = document.getElementById('progressFill');
+const correctCountEl = document.getElementById('correctCount');
+const totalQEl = document.getElementById('totalQ');
+const results = document.getElementById('results');
+const resSummary = document.getElementById('resSummary');
+const btnCollect = document.getElementById('btnCollect');
+const btnBackToMap = document.getElementById('btnBackToMap');
+
+// app state
+let state = {subject:'math', currentGrade:1, unlockedGrade:1, questions:[], idx:0, score:0, correct:0, total:10, level:'easy'};
+
+// Guardians, realm names
+const REALMS = [
+  {grade:1,realm:'Realm of Beginnings',guardian:'Little Explorer Bunny'},
+  {grade:2,realm:'Realm of Shapes',guardian:'Shape Builder Gnome'},
+  {grade:3,realm:'Realm of Wonder',guardian:'Tiny Engineer Robot'},
+  {grade:4,realm:'Realm of Elements',guardian:'Nature Sprite'},
+  {grade:5,realm:'Realm of Numbers',guardian:'Number Wizard'},
+  {grade:6,realm:'Realm of Life',guardian:'Biobot'},
+  {grade:7,realm:'Realm of Forces',guardian:'Physics Falcon'},
+  {grade:8,realm:'Realm of Matter',guardian:'Chem Mage'},
+  {grade:9,realm:'Realm of Logic',guardian:'Logic Panther'},
+  {grade:10,realm:'Realm of Mastery',guardian:'Master Guardian'}
+];
+
+// initialize grade select
+for(let g=GRADE_MIN; g<=GRADE_MAX; g++){ const o = document.createElement('option'); o.value=g; o.textContent='Grade '+g; startGrade.appendChild(o); }
+
+// load progress
+function loadProgress(){ try{ const s = localStorage.getItem('edunova_progress_v1'); if(s) return JSON.parse(s); }catch(e){} return {unlocked:1, completed:{}} }
+function saveProgress(p){ try{ localStorage.setItem('edunova_progress_v1', JSON.stringify(p)); }catch(e){} }
+let progress = loadProgress(); state.unlockedGrade = progress.unlocked || 1;
+
+// build map
+function renderMap(){ worldMap.innerHTML=''; for(const r of REALMS){ const d = document.createElement('div'); d.className='realm'; d.dataset.grade=r.grade; const completed = progress.completed && progress.completed[r.grade]; if(completed) d.classList.add('completed'); if(r.grade > progress.unlocked) d.classList.add('locked'); d.innerHTML = `<div class="grade">G${r.grade}</div><div class="title">${r.realm}</div>`;
+    if(completed) d.innerHTML += `<div class="badge">✓</div>`;
+    d.addEventListener('click', ()=> onRealmClick(r)); worldMap.appendChild(d); }
+}
+
+btnOpenMap.addEventListener('click', ()=>{ worldMap.style.display='flex'; renderMap(); });
+
+// teacher toggle
+btnTeacherToggle.addEventListener('click', ()=>{ teacherSection.style.display = teacherSection.style.display === 'none' ? 'block' : 'none'; teacherJSON.value = JSON.stringify(QUESTION_BANK, null, 2); });
+
+// realm click
+function onRealmClick(realm){ if(realm.grade > progress.unlocked){ alert('This realm is locked. Complete previous realms to unlock.'); return; }
+  state.currentGrade = realm.grade; state.level = 'easy'; startLevel(); }
+
+// start level: collect questions
+function startLevel(){ playArea.style.display='block'; results.style.display='none'; document.getElementById('worldMap').style.display='none';
+  uiGrade.textContent = state.currentGrade; const r = REALMS[state.currentGrade-1]; uiGuardian.textContent = r.guardian; realmTitle.textContent = r.realm;
+  state.questions = getQuestions(state.subject, state.currentGrade, state.level, state.total);
+  state.idx = 0; state.score = 0; state.correct = 0; renderQuestion(); updateHUD();
+}
+
+function getQuestions(subject, grade, level, total){ const pool = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade && q.level===level); let p = pool.slice(); if(p.length < total){ p = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade); }
+  // shuffle
+  for(let i=p.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [p[i],p[j]]=[p[j],p[i]] }
+  return p.slice(0,total);
+}
+
+function renderQuestion(){ if(state.idx >= state.questions.length){ completeLevel(); return; }
+  const q = state.questions[state.idx]; questionText.textContent = (state.idx+1)+'. '+q.q; choicesEl.innerHTML=''; btnNext.style.display='none'; feedback.textContent='';
+  q.choices.forEach((c, i)=>{ const el = document.createElement('div'); el.className='choice'; el.textContent = c; el.dataset.idx = i; el.addEventListener('click', ()=> chooseAnswer(el, q.answerIndex)); choicesEl.appendChild(el); }); updateProgress(); }
+
+function chooseAnswer(el, correctIndex){ // lock
+  Array.from(choicesEl.children).forEach(c=>c.style.pointerEvents='none'); const chosen = parseInt(el.dataset.idx,10); if(chosen === correctIndex){ el.classList.add('correct'); state.score += 10; state.correct += 1; feedback.textContent='Correct! +10'; } else { el.classList.add('wrong'); Array.from(choicesEl.children).forEach(c=>{ if(parseInt(c.dataset.idx,10)===correctIndex) c.classList.add('correct'); }); feedback.textContent='Incorrect — keep going!'; }
+  updateHUD(); btnNext.style.display='inline-block'; }
+
+btnNext.addEventListener('click', ()=>{ state.idx += 1; renderQuestion(); });
+btnQuit.addEventListener('click', ()=>{ if(confirm('Quit this level?')){ playArea.style.display='none'; document.getElementById('worldMap').style.display='flex'; renderMap(); } });
+
+function updateHUD(){ scoreEl.textContent = state.score; correctCountEl.textContent = state.correct; totalQEl.textContent = state.questions.length || state.total; const pct = Math.round((state.idx / (state.questions.length || state.total)) * 100); progressFill.style.width = pct + '%'; }
+
+function completeLevel(){ playArea.style.display='none'; results.style.display='block'; resSummary.textContent = `Grade ${state.currentGrade} • ${REALMS[state.currentGrade-1].realm} • Score ${state.score} • Correct ${state.correct}/${state.questions.length}`; }
+
+btnCollect.addEventListener('click', ()=>{ // mark complete
+  progress.completed = progress.completed || {}; progress.completed[state.currentGrade] = {score:state.score, correct:state.correct, total:state.questions.length};
+  if(state.currentGrade >= progress.unlocked) progress.unlocked = Math.min(GRADE_MAX, state.currentGrade+1);
+  saveProgress(progress); alert('Fragment collected! Realm restored.'); results.style.display='none'; renderMap(); worldMap.style.display='flex'; });
+
+btnBackToMap.addEventListener('click', ()=>{ results.style.display='none'; worldMap.style.display='flex'; renderMap(); });
+
+// Teacher tools: export/import/reset
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const btnResetAll = document.getElementById('btnResetAll');
+
+btnExport.addEventListener('click', ()=>{ const data = JSON.stringify(QUESTION_BANK, null, 2); const blob = new Blob([data], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'edunova_question_bank.json'; a.click(); URL.revokeObjectURL(url); });
+
+btnImport.addEventListener('click', ()=>{ try{ const parsed = JSON.parse(teacherJSON.value); if(!Array.isArray(parsed)) throw new Error('JSON must be an array of questions'); QUESTION_BANK = parsed; alert('Question bank imported (in this browser). Use Export to save file.'); }catch(e){ alert('Import error: '+e.message); } });
+
+btnResetAll.addEventListener('click', ()=>{ if(confirm('Reset all local progress?')){ progress = {unlocked:1, completed:{}}; saveProgress(progress); renderMap(); alert('Progress reset'); } });
+
+// quick helpers: add subject field for questions if missing
+function normalizeBank(){ QUESTION_BANK = QUESTION_BANK.map(q=>{ if(!q.subject) q.subject = (q.id && q.id.includes('s')) ? 'science' : 'math'; if(!q.level) q.level='easy'; return q }); }
+normalizeBank(); renderMap();
+
+// service worker registration (best when hosted securely)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').then(()=>console.log('SW registered')).catch(()=>console.log('SW failed (needs HTTPS or /sw.js)')); }
+
+</script>
+
+<!-- ==========================
+Service Worker (save as sw.js in same folder)
+========================== -->
+<!--
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open('edunova-v1').then(cache => cache.addAll([
+      '/', '/index.html'
+      // list other assets if present
+    ]))
+  );
+});
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request).then(r => r || fetch(event.request).then(resp => { caches.open('edunova-v1').then(c => c.put(event.request, resp.clone())); return resp; }))
+  );
+});
+-->
+
+</body>
+</html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EduNova — Quest of the Knowledge Guardians</title>
+  <meta name="description" content="Story-driven level MCQ game for Grades 1-10 (Math & Science) — offline-capable PWA" />
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3 {
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    /* MAP UI */
+    .map-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 20px;
+      margin-top: 40px;
+    }
+
+    .realm-card {
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.3s;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .realm-card:hover {
+      transform: scale(1.08);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* BUTTON */
+    .btn {
+      background: #4f46e5;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: 0.3s;
+      font-size: 1rem;
+    }
+
+    .btn:hover {
+      background: #6366f1;
+    }
+
+    /* QUESTION CARD */
+    .quiz-box {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 25px;
+      border-radius: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      backdrop-filter: blur(12px);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .option {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .option:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(1.03);
+    }
+
+    /* RESULTS */
+    .result-box {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 20px;
+      border-radius: 18px;
+      text-align: center;
+      animation: fadeIn 1s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='52'><rect width='52' height='52' rx='10' fill='%232962ff'/><text x='50%' y='58%' font-size='22' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>EN</text></svg>" alt="logo" width="52" height="52">
+      <div>
+        <h1>EduNova — Quest of the Knowledge Guardians</h1>
+        <div class="sub">Storyline-driven MCQ game for Grades 1–10. Math &amp; Science. Offline-ready PWA.</div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row controls">
+        <label class="small">Subject
+          <select id="subjectSelect"><option value="math">Math</option><option value="science">Science</option></select>
+        </label>
+        <label class="small">Starting Grade
+          <select id="startGrade"></select>
+        </label>
+        <div style="margin-left:auto" class="row">
+          <button id="btnOpenMap" class="primary">Open World Map</button>
+          <button id="btnTeacherToggle">Teacher Tools</button>
+        </div>
+      </div>
+
+      <div class="map card" id="worldMap" style="margin-top:12px;display:none">
+        <!-- realms inserted here -->
+      </div>
+      <div class="map-legend">
+        <div class="chip">Locked</div>
+        <div class="chip" style="border-color:transparent;background:linear-gradient(90deg,var(--accent),#00c6ff);color:#fff">Completed</div>
+        <div class="chip">Fragment</div>
+      </div>
+    </section>
+
+    <section id="playArea" class="card" style="display:none">
+      <div class="flex-between">
+        <div>
+          <div class="small">Grade <span id="uiGrade"></span> • <span id="uiGuardian"></span></div>
+          <h2 id="realmTitle" style="margin:6px 0 0 0">Realm</h2>
+        </div>
+        <div style="text-align:right">
+          <div class="small">Score</div>
+          <div style="font-weight:700;font-size:1.1rem" id="score">0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="card" id="questionCard">
+        <div class="small" id="levelIntro">Answer the questions to restore the fragment.</div>
+        <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <div id="questionText" style="font-weight:700"></div>
+            <div id="choices" class="choices"></div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="flex-between">
+          <div class="small" id="feedback">Good luck, Explorer!</div>
+          <div>
+            <button id="btnNext" class="primary" style="display:none">Next</button>
+            <button id="btnQuit">Quit</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <div style="flex:1">
+          <div class="small">Progress</div>
+          <div class="progressbar"><i id="progressFill"></i></div>
+        </div>
+        <div style="width:180px;text-align:right" class="small">Correct: <span id="correctCount">0</span>/<span id="totalQ">10</span></div>
+      </div>
+    </section>
+
+    <section id="results" class="card" style="display:none">
+      <h3>Level Complete</h3>
+      <p class="small" id="resSummary"></p>
+      <div class="row">
+        <button id="btnCollect" class="primary">Collect Fragment</button>
+        <button id="btnBackToMap">Back to Map</button>
+      </div>
+    </section>
+
+    <section id="teacher" class="card teacher-area" style="display:none">
+      <h3>Teacher Tools</h3>
+      <div class="row" style="align-items:center">
+        <button id="btnExport">Export Q Bank</button>
+        <button id="btnImport">Import Q Bank</button>
+        <button id="btnResetAll">Reset Progress</button>
+      </div>
+      <p class="small">Edit the question bank JSON below (array of question objects). Save/import to apply.</p>
+      <textarea id="teacherJSON"></textarea>
+    </section>
+
+    <footer class="small">Built for classrooms • Minimal student data stored locally</footer>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modalRoot"></div>
+
+<script>
+// -----------------------------
+// EduNova - single-file app logic
+// -----------------------------
+const GRADE_MIN=1, GRADE_MAX=10;
+const defaultQuestionBank = [
+  // (Small starter set — expand via teacher tools)
+  {id:'g1m1',grade:1,subject:'math',level:'easy',q:'What is 2 + 1?',choices:['2','3','4','1'],answerIndex:1},
+  {id:'g1s1',grade:1,subject:'science',level:'easy',q:'Which one is a plant?',choices:['Stone','Dog','Tree','Car'],answerIndex:2},
+  {id:'g2m1',grade:2,subject:'math',level:'easy',q:'What is 7 - 3?',choices:['2','3','4','5'],answerIndex:3},
+  {id:'g3m1',grade:3,subject:'math',level:'hard',q:'What is 15 ÷ 3?',choices:['3','4','5','6'],answerIndex:2},
+  {id:'g5s1',grade:5,subject:'science',level:'easy',q:'Which gas do plants take in?',choices:['Oxygen','Carbon Dioxide','Nitrogen','Helium'],answerIndex:1},
+  {id:'g8m1',grade:8,subject:'math',level:'hard',q:'Solve: 2x + 3 = 11',choices:['4','3','5','6'],answerIndex:0},
+  {id:'g10s1',grade:10,subject:'science',level:'hard',q:'What is the chemical formula of table salt?',choices:['NaCl','KCl','H2O','CO2'],answerIndex:0}
+];
+let QUESTION_BANK = JSON.parse(JSON.stringify(defaultQuestionBank));
+
+// UI elements
+const worldMap = document.getElementById('worldMap');
+const btnOpenMap = document.getElementById('btnOpenMap');
+const btnTeacherToggle = document.getElementById('btnTeacherToggle');
+const teacherSection = document.getElementById('teacher');
+const teacherJSON = document.getElementById('teacherJSON');
+const startGrade = document.getElementById('startGrade');
+const subjectSelect = document.getElementById('subjectSelect');
+const playArea = document.getElementById('playArea');
+const uiGrade = document.getElementById('uiGrade');
+const uiGuardian = document.getElementById('uiGuardian');
+const realmTitle = document.getElementById('realmTitle');
+const questionText = document.getElementById('questionText');
+const choicesEl = document.getElementById('choices');
+const btnNext = document.getElementById('btnNext');
+const btnQuit = document.getElementById('btnQuit');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const progressFill = document.getElementById('progressFill');
+const correctCountEl = document.getElementById('correctCount');
+const totalQEl = document.getElementById('totalQ');
+const results = document.getElementById('results');
+const resSummary = document.getElementById('resSummary');
+const btnCollect = document.getElementById('btnCollect');
+const btnBackToMap = document.getElementById('btnBackToMap');
+
+// app state
+let state = {subject:'math', currentGrade:1, unlockedGrade:1, questions:[], idx:0, score:0, correct:0, total:10, level:'easy'};
+
+// Guardians, realm names
+const REALMS = [
+  {grade:1,realm:'Realm of Beginnings',guardian:'Little Explorer Bunny'},
+  {grade:2,realm:'Realm of Shapes',guardian:'Shape Builder Gnome'},
+  {grade:3,realm:'Realm of Wonder',guardian:'Tiny Engineer Robot'},
+  {grade:4,realm:'Realm of Elements',guardian:'Nature Sprite'},
+  {grade:5,realm:'Realm of Numbers',guardian:'Number Wizard'},
+  {grade:6,realm:'Realm of Life',guardian:'Biobot'},
+  {grade:7,realm:'Realm of Forces',guardian:'Physics Falcon'},
+  {grade:8,realm:'Realm of Matter',guardian:'Chem Mage'},
+  {grade:9,realm:'Realm of Logic',guardian:'Logic Panther'},
+  {grade:10,realm:'Realm of Mastery',guardian:'Master Guardian'}
+];
+
+// initialize grade select
+for(let g=GRADE_MIN; g<=GRADE_MAX; g++){ const o = document.createElement('option'); o.value=g; o.textContent='Grade '+g; startGrade.appendChild(o); }
+
+// load progress
+function loadProgress(){ try{ const s = localStorage.getItem('edunova_progress_v1'); if(s) return JSON.parse(s); }catch(e){} return {unlocked:1, completed:{}} }
+function saveProgress(p){ try{ localStorage.setItem('edunova_progress_v1', JSON.stringify(p)); }catch(e){} }
+let progress = loadProgress(); state.unlockedGrade = progress.unlocked || 1;
+
+// build map
+function renderMap(){ worldMap.innerHTML=''; for(const r of REALMS){ const d = document.createElement('div'); d.className='realm'; d.dataset.grade=r.grade; const completed = progress.completed && progress.completed[r.grade]; if(completed) d.classList.add('completed'); if(r.grade > progress.unlocked) d.classList.add('locked'); d.innerHTML = `<div class="grade">G${r.grade}</div><div class="title">${r.realm}</div>`;
+    if(completed) d.innerHTML += `<div class="badge">✓</div>`;
+    d.addEventListener('click', ()=> onRealmClick(r)); worldMap.appendChild(d); }
+}
+
+btnOpenMap.addEventListener('click', ()=>{ worldMap.style.display='flex'; renderMap(); });
+
+// teacher toggle
+btnTeacherToggle.addEventListener('click', ()=>{ teacherSection.style.display = teacherSection.style.display === 'none' ? 'block' : 'none'; teacherJSON.value = JSON.stringify(QUESTION_BANK, null, 2); });
+
+// realm click
+function onRealmClick(realm){ if(realm.grade > progress.unlocked){ alert('This realm is locked. Complete previous realms to unlock.'); return; }
+  state.currentGrade = realm.grade; state.level = 'easy'; startLevel(); }
+
+// start level: collect questions
+function startLevel(){ playArea.style.display='block'; results.style.display='none'; document.getElementById('worldMap').style.display='none';
+  uiGrade.textContent = state.currentGrade; const r = REALMS[state.currentGrade-1]; uiGuardian.textContent = r.guardian; realmTitle.textContent = r.realm;
+  state.questions = getQuestions(state.subject, state.currentGrade, state.level, state.total);
+  state.idx = 0; state.score = 0; state.correct = 0; renderQuestion(); updateHUD();
+}
+
+function getQuestions(subject, grade, level, total){ const pool = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade && q.level===level); let p = pool.slice(); if(p.length < total){ p = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade); }
+  // shuffle
+  for(let i=p.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [p[i],p[j]]=[p[j],p[i]] }
+  return p.slice(0,total);
+}
+
+function renderQuestion(){ if(state.idx >= state.questions.length){ completeLevel(); return; }
+  const q = state.questions[state.idx]; questionText.textContent = (state.idx+1)+'. '+q.q; choicesEl.innerHTML=''; btnNext.style.display='none'; feedback.textContent='';
+  q.choices.forEach((c, i)=>{ const el = document.createElement('div'); el.className='choice'; el.textContent = c; el.dataset.idx = i; el.addEventListener('click', ()=> chooseAnswer(el, q.answerIndex)); choicesEl.appendChild(el); }); updateProgress(); }
+
+function chooseAnswer(el, correctIndex){ // lock
+  Array.from(choicesEl.children).forEach(c=>c.style.pointerEvents='none'); const chosen = parseInt(el.dataset.idx,10); if(chosen === correctIndex){ el.classList.add('correct'); state.score += 10; state.correct += 1; feedback.textContent='Correct! +10'; } else { el.classList.add('wrong'); Array.from(choicesEl.children).forEach(c=>{ if(parseInt(c.dataset.idx,10)===correctIndex) c.classList.add('correct'); }); feedback.textContent='Incorrect — keep going!'; }
+  updateHUD(); btnNext.style.display='inline-block'; }
+
+btnNext.addEventListener('click', ()=>{ state.idx += 1; renderQuestion(); });
+btnQuit.addEventListener('click', ()=>{ if(confirm('Quit this level?')){ playArea.style.display='none'; document.getElementById('worldMap').style.display='flex'; renderMap(); } });
+
+function updateHUD(){ scoreEl.textContent = state.score; correctCountEl.textContent = state.correct; totalQEl.textContent = state.questions.length || state.total; const pct = Math.round((state.idx / (state.questions.length || state.total)) * 100); progressFill.style.width = pct + '%'; }
+
+function completeLevel(){ playArea.style.display='none'; results.style.display='block'; resSummary.textContent = `Grade ${state.currentGrade} • ${REALMS[state.currentGrade-1].realm} • Score ${state.score} • Correct ${state.correct}/${state.questions.length}`; }
+
+btnCollect.addEventListener('click', ()=>{ // mark complete
+  progress.completed = progress.completed || {}; progress.completed[state.currentGrade] = {score:state.score, correct:state.correct, total:state.questions.length};
+  if(state.currentGrade >= progress.unlocked) progress.unlocked = Math.min(GRADE_MAX, state.currentGrade+1);
+  saveProgress(progress); alert('Fragment collected! Realm restored.'); results.style.display='none'; renderMap(); worldMap.style.display='flex'; });
+
+btnBackToMap.addEventListener('click', ()=>{ results.style.display='none'; worldMap.style.display='flex'; renderMap(); });
+
+// Teacher tools: export/import/reset
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const btnResetAll = document.getElementById('btnResetAll');
+
+btnExport.addEventListener('click', ()=>{ const data = JSON.stringify(QUESTION_BANK, null, 2); const blob = new Blob([data], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'edunova_question_bank.json'; a.click(); URL.revokeObjectURL(url); });
+
+btnImport.addEventListener('click', ()=>{ try{ const parsed = JSON.parse(teacherJSON.value); if(!Array.isArray(parsed)) throw new Error('JSON must be an array of questions'); QUESTION_BANK = parsed; alert('Question bank imported (in this browser). Use Export to save file.'); }catch(e){ alert('Import error: '+e.message); } });
+
+btnResetAll.addEventListener('click', ()=>{ if(confirm('Reset all local progress?')){ progress = {unlocked:1, completed:{}}; saveProgress(progress); renderMap(); alert('Progress reset'); } });
+
+// quick helpers: add subject field for questions if missing
+function normalizeBank(){ QUESTION_BANK = QUESTION_BANK.map(q=>{ if(!q.subject) q.subject = (q.id && q.id.includes('s')) ? 'science' : 'math'; if(!q.level) q.level='easy'; return q }); }
+normalizeBank(); renderMap();
+
+// service worker registration (best when hosted securely)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').then(()=>console.log('SW registered')).catch(()=>console.log('SW failed (needs HTTPS or /sw.js)')); }
+
+</script>
+
+<!-- ==========================
+Service Worker (save as sw.js in same folder)
+========================== -->
+<!--
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open('edunova-v1').then(cache => cache.addAll([
+      '/', '/index.html'
+      // list other assets if present
+    ]))
+  );
+});
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request).then(r => r || fetch(event.request).then(resp => { caches.open('edunova-v1').then(c => c.put(event.request, resp.clone())); return resp; }))
+  );
+});
+--><!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EduNova — Quest of the Knowledge Guardians</title>
+  <meta name="description" content="Story-driven level MCQ game for Grades 1-10 (Math & Science) — offline-capable PWA" />
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3 {
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    /* MAP UI */
+    .map-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 20px;
+      margin-top: 40px;
+    }
+
+    .realm-card {
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.3s;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .realm-card:hover {
+      transform: scale(1.08);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* BUTTON */
+    .btn {
+      background: #4f46e5;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: 0.3s;
+      font-size: 1rem;
+    }
+
+    .btn:hover {
+      background: #6366f1;
+    }
+
+    /* QUESTION CARD */
+    .quiz-box {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 25px;
+      border-radius: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      backdrop-filter: blur(12px);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .option {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .option:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(1.03);
+    }
+
+    /* RESULTS */
+    .result-box {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 20px;
+      border-radius: 18px;
+      text-align: center;
+      animation: fadeIn 1s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='52'><rect width='52' height='52' rx='10' fill='%232962ff'/><text x='50%' y='58%' font-size='22' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>EN</text></svg>" alt="logo" width="52" height="52">
+      <div>
+        <h1>EduNova — Quest of the Knowledge Guardians</h1>
+        <div class="sub">Storyline-driven MCQ game for Grades 1–10. Math &amp; Science. Offline-ready PWA.</div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row controls">
+        <label class="small">Subject
+          <select id="subjectSelect"><option value="math">Math</option><option value="science">Science</option></select>
+        </label>
+        <label class="small">Starting Grade
+          <select id="startGrade"></select>
+        </label>
+        <div style="margin-left:auto" class="row">
+          <button id="btnOpenMap" class="primary">Open World Map</button>
+          <button id="btnTeacherToggle">Teacher Tools</button>
+        </div>
+      </div>
+
+      <div class="map card" id="worldMap" style="margin-top:12px;display:none">
+        <!-- realms inserted here -->
+      </div>
+      <div class="map-legend">
+        <div class="chip">Locked</div>
+        <div class="chip" style="border-color:transparent;background:linear-gradient(90deg,var(--accent),#00c6ff);color:#fff">Completed</div>
+        <div class="chip">Fragment</div>
+      </div>
+    </section>
+
+    <section id="playArea" class="card" style="display:none">
+      <div class="flex-between">
+        <div>
+          <div class="small">Grade <span id="uiGrade"></span> • <span id="uiGuardian"></span></div>
+          <h2 id="realmTitle" style="margin:6px 0 0 0">Realm</h2>
+        </div>
+        <div style="text-align:right">
+          <div class="small">Score</div>
+          <div style="font-weight:700;font-size:1.1rem" id="score">0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="card" id="questionCard">
+        <div class="small" id="levelIntro">Answer the questions to restore the fragment.</div>
+        <div style="margin-top:8px;display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <div id="questionText" style="font-weight:700"></div>
+            <div id="choices" class="choices"></div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="flex-between">
+          <div class="small" id="feedback">Good luck, Explorer!</div>
+          <div>
+            <button id="btnNext" class="primary" style="display:none">Next</button>
+            <button id="btnQuit">Quit</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <div style="flex:1">
+          <div class="small">Progress</div>
+          <div class="progressbar"><i id="progressFill"></i></div>
+        </div>
+        <div style="width:180px;text-align:right" class="small">Correct: <span id="correctCount">0</span>/<span id="totalQ">10</span></div>
+      </div>
+    </section>
+
+    <section id="results" class="card" style="display:none">
+      <h3>Level Complete</h3>
+      <p class="small" id="resSummary"></p>
+      <div class="row">
+        <button id="btnCollect" class="primary">Collect Fragment</button>
+        <button id="btnBackToMap">Back to Map</button>
+      </div>
+    </section>
+
+    <section id="teacher" class="card teacher-area" style="display:none">
+      <h3>Teacher Tools</h3>
+      <div class="row" style="align-items:center">
+        <button id="btnExport">Export Q Bank</button>
+        <button id="btnImport">Import Q Bank</button>
+        <button id="btnResetAll">Reset Progress</button>
+      </div>
+      <p class="small">Edit the question bank JSON below (array of question objects). Save/import to apply.</p>
+      <textarea id="teacherJSON"></textarea>
+    </section>
+
+    <footer class="small">Built for classrooms • Minimal student data stored locally</footer>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modalRoot"></div>
+
+<script>
+// -----------------------------
+// EduNova - single-file app logic
+// -----------------------------
+const GRADE_MIN=1, GRADE_MAX=10;
+const defaultQuestionBank = [
+  // (Small starter set — expand via teacher tools)
+  {id:'g1m1',grade:1,subject:'math',level:'easy',q:'What is 2 + 1?',choices:['2','3','4','1'],answerIndex:1},
+  {id:'g1s1',grade:1,subject:'science',level:'easy',q:'Which one is a plant?',choices:['Stone','Dog','Tree','Car'],answerIndex:2},
+  {id:'g2m1',grade:2,subject:'math',level:'easy',q:'What is 7 - 3?',choices:['2','3','4','5'],answerIndex:3},
+  {id:'g3m1',grade:3,subject:'math',level:'hard',q:'What is 15 ÷ 3?',choices:['3','4','5','6'],answerIndex:2},
+  {id:'g5s1',grade:5,subject:'science',level:'easy',q:'Which gas do plants take in?',choices:['Oxygen','Carbon Dioxide','Nitrogen','Helium'],answerIndex:1},
+  {id:'g8m1',grade:8,subject:'math',level:'hard',q:'Solve: 2x + 3 = 11',choices:['4','3','5','6'],answerIndex:0},
+  {id:'g10s1',grade:10,subject:'science',level:'hard',q:'What is the chemical formula of table salt?',choices:['NaCl','KCl','H2O','CO2'],answerIndex:0}
+];
+let QUESTION_BANK = JSON.parse(JSON.stringify(defaultQuestionBank));
+
+// UI elements
+const worldMap = document.getElementById('worldMap');
+const btnOpenMap = document.getElementById('btnOpenMap');
+const btnTeacherToggle = document.getElementById('btnTeacherToggle');
+const teacherSection = document.getElementById('teacher');
+const teacherJSON = document.getElementById('teacherJSON');
+const startGrade = document.getElementById('startGrade');
+const subjectSelect = document.getElementById('subjectSelect');
+const playArea = document.getElementById('playArea');
+const uiGrade = document.getElementById('uiGrade');
+const uiGuardian = document.getElementById('uiGuardian');
+const realmTitle = document.getElementById('realmTitle');
+const questionText = document.getElementById('questionText');
+const choicesEl = document.getElementById('choices');
+const btnNext = document.getElementById('btnNext');
+const btnQuit = document.getElementById('btnQuit');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const progressFill = document.getElementById('progressFill');
+const correctCountEl = document.getElementById('correctCount');
+const totalQEl = document.getElementById('totalQ');
+const results = document.getElementById('results');
+const resSummary = document.getElementById('resSummary');
+const btnCollect = document.getElementById('btnCollect');
+const btnBackToMap = document.getElementById('btnBackToMap');
+
+// app state
+let state = {subject:'math', currentGrade:1, unlockedGrade:1, questions:[], idx:0, score:0, correct:0, total:10, level:'easy'};
+
+// Guardians, realm names
+const REALMS = [
+  {grade:1,realm:'Realm of Beginnings',guardian:'Little Explorer Bunny'},
+  {grade:2,realm:'Realm of Shapes',guardian:'Shape Builder Gnome'},
+  {grade:3,realm:'Realm of Wonder',guardian:'Tiny Engineer Robot'},
+  {grade:4,realm:'Realm of Elements',guardian:'Nature Sprite'},
+  {grade:5,realm:'Realm of Numbers',guardian:'Number Wizard'},
+  {grade:6,realm:'Realm of Life',guardian:'Biobot'},
+  {grade:7,realm:'Realm of Forces',guardian:'Physics Falcon'},
+  {grade:8,realm:'Realm of Matter',guardian:'Chem Mage'},
+  {grade:9,realm:'Realm of Logic',guardian:'Logic Panther'},
+  {grade:10,realm:'Realm of Mastery',guardian:'Master Guardian'}
+];
+
+// initialize grade select
+for(let g=GRADE_MIN; g<=GRADE_MAX; g++){ const o = document.createElement('option'); o.value=g; o.textContent='Grade '+g; startGrade.appendChild(o); }
+
+// load progress
+function loadProgress(){ try{ const s = localStorage.getItem('edunova_progress_v1'); if(s) return JSON.parse(s); }catch(e){} return {unlocked:1, completed:{}} }
+function saveProgress(p){ try{ localStorage.setItem('edunova_progress_v1', JSON.stringify(p)); }catch(e){} }
+let progress = loadProgress(); state.unlockedGrade = progress.unlocked || 1;
+
+// build map
+function renderMap(){ worldMap.innerHTML=''; for(const r of REALMS){ const d = document.createElement('div'); d.className='realm'; d.dataset.grade=r.grade; const completed = progress.completed && progress.completed[r.grade]; if(completed) d.classList.add('completed'); if(r.grade > progress.unlocked) d.classList.add('locked'); d.innerHTML = `<div class="grade">G${r.grade}</div><div class="title">${r.realm}</div>`;
+    if(completed) d.innerHTML += `<div class="badge">✓</div>`;
+    d.addEventListener('click', ()=> onRealmClick(r)); worldMap.appendChild(d); }
+}
+
+btnOpenMap.addEventListener('click', ()=>{ worldMap.style.display='flex'; renderMap(); });
+
+// teacher toggle
+btnTeacherToggle.addEventListener('click', ()=>{ teacherSection.style.display = teacherSection.style.display === 'none' ? 'block' : 'none'; teacherJSON.value = JSON.stringify(QUESTION_BANK, null, 2); });
+
+// realm click
+function onRealmClick(realm){ if(realm.grade > progress.unlocked){ alert('This realm is locked. Complete previous realms to unlock.'); return; }
+  state.currentGrade = realm.grade; state.level = 'easy'; startLevel(); }
+
+// start level: collect questions
+function startLevel(){ playArea.style.display='block'; results.style.display='none'; document.getElementById('worldMap').style.display='none';
+  uiGrade.textContent = state.currentGrade; const r = REALMS[state.currentGrade-1]; uiGuardian.textContent = r.guardian; realmTitle.textContent = r.realm;
+  state.questions = getQuestions(state.subject, state.currentGrade, state.level, state.total);
+  state.idx = 0; state.score = 0; state.correct = 0; renderQuestion(); updateHUD();
+}
+
+function getQuestions(subject, grade, level, total){ const pool = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade && q.level===level); let p = pool.slice(); if(p.length < total){ p = QUESTION_BANK.filter(q=>q.subject===subject && q.grade===grade); }
+  // shuffle
+  for(let i=p.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [p[i],p[j]]=[p[j],p[i]] }
+  return p.slice(0,total);
+}
+
+function renderQuestion(){ if(state.idx >= state.questions.length){ completeLevel(); return; }
+  const q = state.questions[state.idx]; questionText.textContent = (state.idx+1)+'. '+q.q; choicesEl.innerHTML=''; btnNext.style.display='none'; feedback.textContent='';
+  q.choices.forEach((c, i)=>{ const el = document.createElement('div'); el.className='choice'; el.textContent = c; el.dataset.idx = i; el.addEventListener('click', ()=> chooseAnswer(el, q.answerIndex)); choicesEl.appendChild(el); }); updateProgress(); }
+
+function chooseAnswer(el, correctIndex){ // lock
+  Array.from(choicesEl.children).forEach(c=>c.style.pointerEvents='none'); const chosen = parseInt(el.dataset.idx,10); if(chosen === correctIndex){ el.classList.add('correct'); state.score += 10; state.correct += 1; feedback.textContent='Correct! +10'; } else { el.classList.add('wrong'); Array.from(choicesEl.children).forEach(c=>{ if(parseInt(c.dataset.idx,10)===correctIndex) c.classList.add('correct'); }); feedback.textContent='Incorrect — keep going!'; }
+  updateHUD(); btnNext.style.display='inline-block'; }
+
+btnNext.addEventListener('click', ()=>{ state.idx += 1; renderQuestion(); });
+btnQuit.addEventListener('click', ()=>{ if(confirm('Quit this level?')){ playArea.style.display='none'; document.getElementById('worldMap').style.display='flex'; renderMap(); } });
+
+function updateHUD(){ scoreEl.textContent = state.score; correctCountEl.textContent = state.correct; totalQEl.textContent = state.questions.length || state.total; const pct = Math.round((state.idx / (state.questions.length || state.total)) * 100); progressFill.style.width = pct + '%'; }
+
+function completeLevel(){ playArea.style.display='none'; results.style.display='block'; resSummary.textContent = `Grade ${state.currentGrade} • ${REALMS[state.currentGrade-1].realm} • Score ${state.score} • Correct ${state.correct}/${state.questions.length}`; }
+
+btnCollect.addEventListener('click', ()=>{ // mark complete
+  progress.completed = progress.completed || {}; progress.completed[state.currentGrade] = {score:state.score, correct:state.correct, total:state.questions.length};
+  if(state.currentGrade >= progress.unlocked) progress.unlocked = Math.min(GRADE_MAX, state.currentGrade+1);
+  saveProgress(progress); alert('Fragment collected! Realm restored.'); results.style.display='none'; renderMap(); worldMap.style.display='flex'; });
+
+btnBackToMap.addEventListener('click', ()=>{ results.style.display='none'; worldMap.style.display='flex'; renderMap(); });
+
+// Teacher tools: export/import/reset
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const btnResetAll = document.getElementById('btnResetAll');
+
+btnExport.addEventListener('click', ()=>{ const data = JSON.stringify(QUESTION_BANK, null, 2); const blob = new Blob([data], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'edunova_question_bank.json'; a.click(); URL.revokeObjectURL(url); });
+
+btnImport.addEventListener('click', ()=>{ try{ const parsed = JSON.parse(teacherJSON.value); if(!Array.isArray(parsed)) throw new Error('JSON must be an array of questions'); QUESTION_BANK = parsed; alert('Question bank imported (in this browser). Use Export to save file.'); }catch(e){ alert('Import error: '+e.message); } });
+
+btnResetAll.addEventListener('click', ()=>{ if(confirm('Reset all local progress?')){ progress = {unlocked:1, completed:{}}; saveProgress(progress); renderMap(); alert('Progress reset'); } });
+
+// quick helpers: add subject field for questions if missing
+function normalizeBank(){ QUESTION_BANK = QUESTION_BANK.map(q=>{ if(!q.subject) q.subject = (q.id && q.id.includes('s')) ? 'science' : 'math'; if(!q.level) q.level='easy'; return q }); }
+normalizeBank(); renderMap();
+
+// service worker registration (best when hosted securely)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').then(()=>console.log('SW registered')).catch(()=>console.log('SW failed (needs HTTPS or /sw.js)')); }
+
+</script>
+
+<!-- ==========================
+Service Worker (save as sw.js in same folder)
+========================== -->
+<!--
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open('edunova-v1').then(cache => cache.addAll([
+      '/', '/index.html'
+      // list other assets if present
+    ]))
+  );
+});
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request).then(r => r || fetch(event.request).then(resp => { caches.open('edunova-v1').then(c => c.put(event.request, resp.clone())); return resp; }))
+  );
+});
+-->
+
+</body>
+</html>
+
+
+</body>
+</html>
